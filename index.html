@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Analyse einer Exponentialfunktion</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=STIX+Two+Text:ital,wght@0,400;0,600;1,400;1,600&display=swap" rel="stylesheet">
+<style>
+/* Plan: Karopapier-Heft. Ruhige blaue Tinte auf kühlem Papier, drei feste Kurvenfarben
+   (k blau, k_v rot-orange, K' grün) wie im Unterricht. Eine Spalte, Karten pro Schritt. */
+:root{
+  --bg:#F3F6FB; --card:#FFFFFF; --ink:#15213B; --muted:#56627C; --line:#D5DDEB;
+  --accent:#1F5FD0; --accent-ink:#FFFFFF; --soft:#E7EEFC; --eq:#EEF3FB; --grid:#E3E9F3;
+  --cK:#445680; --ck:#1F5FD0; --ckv:#C8501A; --ckp:#0E8F6B;
+  --good:#0B6B4F; --goodbg:#E0F4EC; --warn:#8A5600; --warnbg:#FFF0D2; --bad:#A8231B; --badbg:#FCE6E3;
+  --body:'Atkinson Hyperlegible',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  --math:'STIX Two Text','Cambria Math',Cambria,'Times New Roman',serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0E1424; --card:#161F35; --ink:#E8EDF8; --muted:#9FABC7; --line:#2A3654;
+    --accent:#7AA7FF; --accent-ink:#0B1226; --soft:#1E2B4A; --eq:#1B2640; --grid:#202C48;
+    --cK:#9DB0DB; --ck:#6FA2FF; --ckv:#FF9460; --ckp:#3FD1A3;
+    --good:#4FD6A8; --goodbg:#12362B; --warn:#F3B65A; --warnbg:#3A2C10; --bad:#FF8A80; --badbg:#3F1A18;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0E1424; --card:#161F35; --ink:#E8EDF8; --muted:#9FABC7; --line:#2A3654;
+  --accent:#7AA7FF; --accent-ink:#0B1226; --soft:#1E2B4A; --eq:#1B2640; --grid:#202C48;
+  --cK:#9DB0DB; --ck:#6FA2FF; --ckv:#FF9460; --ckp:#3FD1A3;
+  --good:#4FD6A8; --goodbg:#12362B; --warn:#F3B65A; --warnbg:#3A2C10; --bad:#FF8A80; --badbg:#3F1A18;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:17px;line-height:1.55;
+  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+  background-size:28px 28px;background-attachment:scroll}
+h1,h2,h3{text-wrap:balance;line-height:1.2;margin:0}
+h1{font-size:clamp(1.55rem,4.5vw,2.1rem);letter-spacing:-.01em}
+h2{font-size:1.2rem}
+h3{font-size:.8rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0 0 .4rem}
+p{margin:.5rem 0}
+.wrap{max-width:780px;margin:0 auto;padding:0 16px 80px}
+button{font:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px;border-radius:6px}
+
+/* Kopf und Fortschritt */
+.top{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(6px);
+  border-bottom:1px solid var(--line)}
+.top-in{max-width:780px;margin:0 auto;padding:8px 16px;display:flex;align-items:center;gap:12px}
+.prog-txt{font-size:.85rem;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+.bar{flex:1;height:8px;border-radius:99px;background:var(--line);overflow:hidden}
+.bar>i{display:block;height:100%;width:0;background:var(--accent);border-radius:99px;transition:width .4s}
+.reset{border:1px solid var(--line);background:var(--card);color:var(--muted);border-radius:8px;padding:4px 10px;font-size:.8rem}
+.intro{padding:28px 0 8px}
+.intro p.lead{font-size:1.08rem;color:var(--muted);max-width:60ch}
+
+/* Karten */
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 18px 16px;margin:16px 0;
+  box-shadow:0 1px 0 rgba(0,0,0,.03);scroll-margin-top:64px}
+.card header{display:flex;align-items:center;gap:12px;margin-bottom:10px}
+.num{flex:none;width:34px;height:34px;border-radius:50%;background:var(--soft);color:var(--accent);font-weight:700;
+  display:grid;place-items:center;font-variant-numeric:tabular-nums}
+.card[data-stage="done"] .num{background:var(--good);color:#fff}
+.tag{font-size:.72rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;background:var(--warnbg);color:var(--warn);
+  border-radius:99px;padding:2px 9px}
+.check{margin-left:auto;color:var(--good);font-weight:700;display:none}
+.card[data-stage="done"] .check{display:block}
+.card[data-stage="locked"]{display:none}
+.card:not([data-stage="done"]){border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 16%,transparent)}
+.sit{border-left:6px solid var(--accent)}
+
+.result,.explain,.a-result,.a-explain,.a-done,.tip{display:none}
+.card[data-stage="task"] .a-task{display:flex}
+.card[data-stage="result"] .result{display:block}
+.card[data-stage="result"] .a-result{display:flex}
+.card[data-stage="explain"] .result,.card[data-stage="explain"] .explain{display:block}
+.card[data-stage="explain"] .a-explain{display:flex}
+.card[data-stage="done"] .task{display:none}
+.card[data-stage="done"] .result{display:block}
+.card[data-stage="done"] .a-done{display:flex}
+.card[data-stage="done"].rev .task,.card[data-stage="done"].rev .explain{display:block}
+.card[data-stage="task"] .tip:not([hidden]){display:block}
+.card .a-task,.card .a-result,.card .a-explain,.card .a-done{flex-wrap:wrap;gap:10px;margin-top:14px}
+.result{background:var(--goodbg);border-radius:10px;padding:12px 14px;margin-top:14px}
+.result h3{color:var(--good)}
+.explain{background:var(--soft);border-radius:10px;padding:12px 14px;margin-top:14px}
+.explain h3{color:var(--accent)}
+.tip{background:var(--warnbg);color:var(--ink);border-radius:10px;padding:10px 14px;margin-top:12px}
+.tip b{color:var(--warn)}
+.task ol,.task ul,.explain ol,.explain ul,.result ul{margin:.4rem 0;padding-left:1.3rem}
+.task li,.explain li{margin:.2rem 0}
+
+.btn{border-radius:10px;padding:10px 16px;border:2px solid transparent;font-weight:700;min-height:44px}
+.pri{background:var(--accent);color:var(--accent-ink)}
+.sec{background:transparent;border-color:var(--accent);color:var(--accent)}
+.ter{background:transparent;color:var(--muted);border-color:var(--line)}
+.btn:hover{filter:brightness(1.07)}
+
+/* Mathe */
+.m,.eq{font-family:var(--math);font-size:1.1em}
+.eq{display:block;background:var(--eq);border-radius:8px;padding:8px 12px;margin:.5rem 0;overflow-x:auto;font-size:1.2rem;line-height:1.9}
+.eq .ln{display:block}
+.frac{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;line-height:1.15;margin:0 .15em;font-size:.95em}
+.frac>span:first-child{border-bottom:1.5px solid currentColor;padding:0 .25em .06em}
+.frac>span:last-child{padding:.06em .25em 0}
+sub,sup{line-height:0}
+pre.div{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.8rem;background:var(--eq);border-radius:8px;padding:10px 12px;overflow-x:auto;margin:.5rem 0;line-height:1.5}
+
+/* Grafiken */
+svg.plot{width:100%;max-width:620px;height:auto;display:block;margin:.4rem auto}
+.plot .gl{stroke:var(--grid);stroke-width:1}
+.plot .ax{stroke:var(--ink);stroke-width:1.5}
+.plot .tl{fill:var(--muted);font-size:13.5px;font-variant-numeric:tabular-nums}
+.plot .al{fill:var(--muted);font-size:14px}
+.plot path{fill:none;stroke-width:3;stroke-linejoin:round;stroke-linecap:round}
+.plot .cK{stroke:var(--cK)} .plot .ck{stroke:var(--ck)} .plot .ckv{stroke:var(--ckv);stroke-dasharray:8 5}
+.plot .ckp{stroke:var(--ckp);stroke-dasharray:12 4 2 4}
+.plot .pt{fill:var(--ink);stroke:var(--card);stroke-width:2}
+.plot .an{fill:var(--ink);font-size:15px;paint-order:stroke;stroke:var(--card);stroke-width:4px;stroke-linejoin:round}
+.plot .sec-l{stroke:var(--ckv);stroke-width:3;stroke-linecap:round}
+.plot .proj{stroke:var(--ink);stroke-width:1.2;stroke-dasharray:4 4;opacity:.7}
+.plot .pl{stroke:var(--accent);stroke-width:2.5;stroke-dasharray:3 4}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:.88rem;color:var(--muted);margin:.3rem 0}
+.legend>span{display:inline-flex;align-items:center;gap:6px}.legend em{font-style:normal}
+.legend i{display:inline-block;width:26px;height:0;border-top:3px solid}
+.legend .lK{border-color:var(--cK)} .legend .lk{border-color:var(--ck)}
+.legend .lkv{border-color:var(--ckv);border-top-style:dashed} .legend .lkp{border-color:var(--ckp);border-top-style:dashed}
+
+/* Labore */
+.lab{border:1px dashed var(--line);border-radius:12px;padding:12px;margin:12px 0;background:color-mix(in srgb,var(--card) 70%,var(--eq))}
+.lab label{font-weight:700}
+input[type=range]{width:100%;accent-color:var(--accent);height:34px}
+input[type=number]{font:inherit;width:6.5em;padding:6px 8px;border-radius:8px;border:1.5px solid var(--line);background:var(--card);color:var(--ink)}
+.readout{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:8px 0}
+.readout>div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.readout small{display:block;color:var(--muted);font-size:.78rem}
+.readout b{font-family:var(--math);font-size:1.2rem;font-variant-numeric:tabular-nums}
+.fb{font-weight:700;margin-left:6px}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.chip{min-width:56px;padding:8px 12px;border-radius:10px;border:2px solid var(--line);background:var(--card);color:var(--ink);font-family:var(--math);font-size:1.1rem;font-weight:600}
+.chip.zero{border-color:var(--good);background:var(--goodbg);color:var(--good)}
+.chip.tried{border-color:var(--bad);background:var(--badbg);color:var(--bad)}
+.probe{font-family:var(--math);font-size:1.1rem;min-height:3.2em;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+.pill{display:inline-block;border-radius:99px;padding:3px 12px;font-weight:700;font-size:.92rem}
+.pill.bad{background:var(--badbg);color:var(--bad)} .pill.warn{background:var(--warnbg);color:var(--warn)}
+.pill.good{background:var(--goodbg);color:var(--good)}
+.q{margin:12px 0;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+.q p{margin:0 0 6px;font-weight:700}
+.opt{display:block;width:100%;text-align:left;margin:6px 0;padding:9px 12px;border-radius:9px;border:2px solid var(--line);background:var(--card);color:var(--ink)}
+.opt.right{border-color:var(--good);background:var(--goodbg)}
+.opt.wrong{border-color:var(--bad);background:var(--badbg)}
+.why{display:none;margin-top:6px;font-size:.95rem;color:var(--muted)}
+.q.shown .why{display:block}
+table.t{border-collapse:collapse;width:100%;font-size:.85rem;font-variant-numeric:tabular-nums}
+table.t th,table.t td{border-bottom:1px solid var(--line);padding:6px 5px;text-align:right;vertical-align:middle}.pill{white-space:nowrap}.readout .pill{white-space:normal}
+table.t th:first-child,table.t td:first-child{text-align:left}
+.tablewrap{overflow-x:auto}
+.final{border:2px solid var(--good);background:var(--card)}
+button[hidden]{display:none}
+.eq .ln.eqo{display:flex;justify-content:space-between;align-items:center;gap:6px 18px;flex-wrap:wrap}
+.eqo .op{color:var(--muted);font-size:1rem;white-space:nowrap}
+.merk{border:2px solid var(--accent);background:var(--card);border-radius:10px;padding:10px 14px;margin:12px 0}
+.merk .t{display:block;color:var(--accent);font-size:.78rem;letter-spacing:.07em;text-transform:uppercase;font-weight:700}
+.cas{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.86rem;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 12px;overflow-x:auto;margin:.5rem 0}
+.cas .in{color:var(--ink)} .cas .in:before{content:'1  ';color:var(--muted)}
+.cas .out{color:var(--accent);margin-top:4px;white-space:normal}
+.paths{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin-top:10px}
+.pathbtn{text-align:left;border:2px solid var(--accent);background:var(--card);color:var(--ink);border-radius:12px;padding:12px 14px;min-height:44px;display:flex;flex-direction:column;gap:4px}
+.pathbtn b{color:var(--accent);font-size:1.05rem}
+.pathbtn span{color:var(--muted);font-size:.92rem}
+.pathbtn:hover{background:var(--soft)}
+.fork .chosen-box{display:none}
+.fork[data-stage="chosen"] .ask{display:none}
+.fork[data-stage="chosen"] .chosen-box{display:block}
+.final ul{padding-left:1.2rem}
+@media (prefers-reduced-motion: reduce){.bar>i{transition:none}}
+@media (max-width:520px){body{font-size:16.5px}.card{padding:14px 13px}}
+</style>
+</head>
+<body>
+<div class="top"><div class="top-in">
+  <span class="prog-txt" id="progTxt">Schritt 1 von 10</span>
+  <div class="bar" role="progressbar" aria-label="Fortschritt" aria-valuemin="0" aria-valuemax="10" aria-valuenow="0" id="bar"><i id="barI"></i></div>
+  <button class="reset" id="reset" type="button">Von vorn</button>
+</div></div>
+
+<main class="wrap">
+  <section class="intro">
+    <h1>Analyse einer Exponentialfunktion</h1>
+    <p class="lead">Du rechnest Schritt für Schritt in deinem Heft. Danach klickst du auf „Ich bin fertig“ und siehst das Ergebnis. Stimmt es bei dir, geht es weiter. Wenn nicht, bekommst du den Schritt ausführlich erklärt.</p>
+  </section>
+
+  <section class="card sit" id="sit">
+    <header><h2>Deine Funktion</h2></header>
+    <p>Du untersuchst die Funktion</p>
+    <div class="eq" id="sitF"></div>
+    <p><b>Deine Mission:</b> Finde alle wichtigen Eigenschaften der Funktion: Achsenschnittpunkte, Verhalten im Unendlichen, Extrempunkt, Wendepunkt. Am Ende zeichnest du den Graphen und prüfst ihn mit einem Schaubild.</p>
+    <p style="color:var(--muted);font-size:.95rem">Du brauchst Heft, Stift und Taschenrechner. Das CAS darfst du nur zur Kontrolle nutzen, wenn du schon selbst gerechnet hast.</p>
+  </section>
+
+  <div id="steps"></div>
+
+  <section class="card final" id="final" hidden>
+    <header><h2>Geschafft. Das hast du herausgefunden</h2></header>
+    <ul id="finalList"></ul>
+    <div class="row"><button class="btn sec" type="button" id="reset2">Noch einmal von vorn</button></div>
+  </section>
+</main>
+
+<script>
+(function(){
+'use strict';
+/* ---------- Mathe-Textsatz ---------- */
+function M(s){
+  s=s.replace(/\{lt\}/g,'').replace(/\{gt\}/g,'').replace(/\{e\}/g,'').replace(/lim/g,'');
+  s=s.replace(/\^\(([^)]*)\)/g,'<sup>$1</sup>').replace(/\^(\d+)/g,'<sup>$1</sup>').replace(/_\{([^}]*)\}/g,'<sub>$1</sub>').replace(/_([A-Za-z0-9]+)/g,'<sub>$1</sub>');
+  var parts=s.split(/(<[^>]+>)/),sub=0,out='';
+  parts.forEach(function(p){
+    if(p.charAt(0)==='<'&&p.slice(-1)==='>'&&p.length>2){
+      if(/^<sub>/.test(p))sub++; else if(/^<\/sub>/.test(p))sub--;
+      out+=p;return;
+    }
+    var t=p.replace(/-/g,'−').replace(/\*/g,'·').replace(/'''/g,'‴').replace(/''/g,'″').replace(/'/g,'′');
+    if(sub===0)t=t.replace(/[A-Za-z]/g,function(c){return '<i>'+c+'</i>';});
+    out+=t;
+  });
+  return out.replace(//g,'&lt;').replace(//g,'&gt;').replace(//g,'e').replace(//g,'lim');
+}
+var m=function(s){return '<span class="m">'+M(s)+'</span>';};
+var mn=function(s){return '<span class="m" style="white-space:nowrap">'+M(s)+'</span>';};
+var eqH=function(){var a=[].slice.call(arguments);return '<div class="eq">'+a.map(function(l){return '<span class="ln">'+l+'</span>';}).join('')+'</div>';};
+var eq=function(){return eqH.apply(null,[].slice.call(arguments).map(M));};
+var fr=function(a,b){return '<span class="frac"><span>'+a+'</span><span>'+b+'</span></span>';};
+var nf=function(v,d){d=(d===undefined)?2:d;return v.toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d});};
+var reduced=function(){return !!(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches);};
+var $=function(id){return document.getElementById(id);};
+function T(head,rows){
+  return '<div class="tablewrap"><table class="t"><thead><tr>'+head.map(function(h){return '<th>'+h+'</th>';}).join('')+'</tr></thead><tbody>'+
+    rows.map(function(r){return '<tr>'+r.map(function(c){return '<td>'+c+'</td>';}).join('')+'</tr>';}).join('')+'</tbody></table></div>';
+}
+function merk(t,h){return '<div class="merk"><span class="t">'+t+'</span>'+h+'</div>';}
+function casBox(a,b){return '<div class="cas"><div class="in">'+a+'</div><div class="out">'+b+'</div></div>';}
+function quiz(q,opts,right,why){
+  return '<div class="q"><p>'+q+'</p>'+opts.map(function(o,i){return '<button class="opt" type="button" data-r="'+(i===right?1:0)+'">'+o+'</button>';}).join('')+'<div class="why">'+why+'</div></div>';
+}
+/* Zahlen schön: große/kleine Werte mit Zehnerpotenz */
+function sci(v){
+  if(v===0)return '0';
+  var a=Math.abs(v),sg=v<0?'−':'';
+  if(a<1e-3||a>=1e6){var e=Math.floor(Math.log10(a)),mt=a/Math.pow(10,e);return sg+nf(mt,2)+'·10<sup>'+(e<0?'−'+(-e):e)+'</sup>';}
+  return sg+nf(a,a>=100?0:(a>=1?2:4));
+}
+
+/* ---------- Die Funktion ---------- */
+var F=function(x){return (x-1)*Math.exp(-x);};
+var F1=function(x){return (2-x)*Math.exp(-x);};
+var F2=function(x){return (x-3)*Math.exp(-x);};
+var fx=function(){return M('f(x) = (x-1)*{e}^(-x)');};
+
+/* ---------- Grafik-Helfer (SVG) ---------- */
+var pid=0;
+function plot(o){
+  var id='cp'+(++pid),W=o.w||520,H=o.h||280,g={l:58,r:26,t:12,b:42};
+  var pw=W-g.l-g.r,ph=H-g.t-g.b;
+  var X=function(x){return g.l+(x-o.x0)/(o.x1-o.x0)*pw;};
+  var Y=function(y){return g.t+ph-(y-o.y0)/(o.y1-o.y0)*ph;};
+  var zx=!!(o.zero&&o.y0<0&&o.y1>0),zy=!!(o.zero&&o.x0<0&&o.x1>0);
+  var axY=zx?Y(0):g.t+ph,axX=zy?X(0):g.l;
+  var s='<svg class="plot" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+(o.alt||'Grafik')+'">';
+  s+='<defs><clipPath id="'+id+'"><rect x="'+g.l+'" y="'+g.t+'" width="'+pw+'" height="'+ph+'"/></clipPath></defs>';
+  if(o.under)s+=o.under(X,Y,g,pw,ph);
+  var v;
+  for(v=Math.ceil(o.x0/o.xs)*o.xs;v<=o.x1+1e-9;v+=o.xs){
+    s+='<line class="gl" x1="'+X(v)+'" x2="'+X(v)+'" y1="'+g.t+'" y2="'+(g.t+ph)+'"/><text class="tl" x="'+X(v)+'" y="'+(axY+17)+'" text-anchor="middle">'+nf(v,o.xd||0).replace('-','\u2212')+'</text>';
+  }
+  for(v=Math.ceil(o.y0/o.ys)*o.ys;v<=o.y1+1e-9;v+=o.ys){
+    s+='<line class="gl" x1="'+g.l+'" x2="'+(g.l+pw)+'" y1="'+Y(v)+'" y2="'+Y(v)+'"/><text class="tl" x="'+(axX-7)+'" y="'+(Y(v)+4)+'" text-anchor="end">'+nf(v,o.yd||0).replace('-','\u2212')+'</text>';
+  }
+  s+='<line class="ax" x1="'+axX+'" x2="'+axX+'" y1="'+g.t+'" y2="'+(g.t+ph)+'"/><line class="ax" x1="'+g.l+'" x2="'+(g.l+pw)+'" y1="'+axY+'" y2="'+axY+'"/>';
+  if(o.zero){
+    s+='<text class="an" x="'+(g.l+pw-2)+'" y="'+(axY-8)+'" text-anchor="end">'+(o.xl||'x in ME')+'</text>';
+    s+='<text class="an" x="'+(axX+8)+'" y="'+(g.t+14)+'" text-anchor="start">'+(o.yl||'y')+'</text>';
+  }else{
+    s+='<text class="al" x="'+(g.l+pw/2)+'" y="'+(H-5)+'" text-anchor="middle">'+(o.xl||'Menge x in ME')+'</text>';
+    s+='<text class="al" transform="translate(13 '+(g.t+ph/2)+') rotate(-90)" text-anchor="middle">'+(o.yl||'GE bzw. GE/ME')+'</text>';
+  }
+  s+='<g clip-path="url(#'+id+')">';
+  (o.curves||[]).forEach(function(c){
+    var a=(c.x0===undefined?o.x0:c.x0),b=(c.x1===undefined?o.x1:c.x1),N=240,d='',pen=false;
+    for(var i=0;i<=N;i++){
+      var x=a+(b-a)*i/N,y=c.fn(x);
+      if(!isFinite(y)){pen=false;continue;}
+      d+=(pen?'L':'M')+X(x).toFixed(1)+' '+Y(y).toFixed(1);pen=true;
+    }
+    s+='<path class="'+c.cls+'" d="'+d+'"/>';
+  });
+  if(o.inner)s+=o.inner(X,Y,g,pw,ph);
+  s+='</g>';
+  if(o.over)s+=o.over(X,Y,g,pw,ph);
+  return s+'</svg>';
+}
+var pt=function(X,Y,x,y,label,dx,dy,anchor){
+  return '<circle class="pt" cx="'+X(x)+'" cy="'+Y(y)+'" r="5.5"/>'+(label?'<text class="an" x="'+(X(x)+(dx||0))+'" y="'+(Y(y)+(dy||0))+'" text-anchor="'+(anchor||'start')+'">'+label+'</text>':'');
+};
+
+/* ---------- Schritte ---------- */
+var steps=[];
+var EXP=function(s){return M(s);};
+
+/* 1 */
+steps.push({
+  title:'Definitionsbereich und y-Achsenabschnitt',
+  task:'<p>Gegeben ist '+m('f(x) = (x-1)*{e}^(-x)')+'.</p><ol type="a"><li>Gib den größtmöglichen Definitionsbereich an.</li><li>Berechne den Schnittpunkt mit der y-Achse.</li></ol>',
+  tip:'<b>Tipp:</b> Für den y-Achsenabschnitt setzt du '+m('x = 0')+' ein. Beachte: '+m('{e}^0 = 1')+'.',
+  result:'<ol type="a"><li>Definitionsbereich: '+m('D = ℝ')+'. Du darfst jede reelle Zahl einsetzen.</li><li>'+eqH(M('f(0) = (0-1)*{e}^0'),M('= -1*1 = -1'))+'Schnittpunkt mit der y-Achse: '+m('S_y(0 ; -1)')+'</li></ol>',
+  explain:'<p>Der Faktor '+m('x-1')+' ist ein Polynom und für jedes x erlaubt. Auch die Potenz '+m('{e}^(-x)')+' ist für jedes x definiert, denn im Exponenten darf jede Zahl stehen. Es gibt keinen Bruch und keine Wurzel, also keine Einschränkung.</p><p>Für den y-Achsenabschnitt setzt du 0 für x ein. Jede Zahl hoch 0 ergibt 1, also auch '+m('{e}^0 = 1')+'. Dann bleibt '+m('(0-1)*1 = -1')+'.</p>'
+});
+
+/* 2 */
+steps.push({
+  title:'Nullstellen',
+  task:'<p>Berechne die Nullstellen von '+m('f')+', also alle x mit '+m('f(x) = 0')+'.</p>',
+  tip:'<b>Tipp:</b> Ein Produkt ist null, wenn ein Faktor null ist. Prüfe beide Faktoren. Kann '+m('{e}^(-x)')+' null werden?',
+  result:eqH(M('(x-1)*{e}^(-x) = 0'))+'<p>Satz vom Nullprodukt: Ein Faktor muss 0 sein.</p><ul><li>'+m('x - 1 = 0')+' ergibt '+m('x = 1')+'.</li><li>'+m('{e}^(-x) = 0')+' hat <b>keine</b> Lösung, denn '+m('{e}^(-x) {gt} 0')+' für alle x.</li></ul><p>Einzige Nullstelle: '+m('x = 1')+', also der Punkt '+m('N(1 ; 0)')+'.</p>'+
+    quiz('Warum kann '+m('{e}^(-x)')+' nie null sein?',['Weil e eine große Zahl ist.','Weil eine positive Zahl hoch irgendetwas immer positiv bleibt.','Weil x im Exponenten steht.'],1,'Richtig: '+m('{e}^(z)')+' ist für jedes z positiv. Der Graph von '+m('{e}^(z)')+' kommt der x-Achse beliebig nahe, berührt sie aber nie.'),
+  explain:'<p>Beim Nullprodukt gehst du jeden Faktor einzeln durch. Beim Faktor '+m('x-1')+' löst du eine einfache Gleichung. Die e-Potenz liefert nie null. Deshalb gibt es keine weitere Nullstelle.</p><p>Das ist ein sehr wichtiger Standardsatz: <b>Die e-Funktion ist nie null.</b> Du darfst bei Gleichungen wie '+m('(x-1)*{e}^(-x) = 0')+' den Faktor '+m('{e}^(-x)')+' einfach ignorieren.</p>'
+});
+
+/* 3 */
+steps.push({
+  title:'Verhalten für x gegen plus unendlich',
+  task:'<p>Was passiert mit '+m('f(x)')+', wenn x sehr groß wird? Der erste Faktor '+m('x-1')+' wächst, der zweite '+m('{e}^(-x)')+' schrumpft. Wer gewinnt?</p><p>Probiere es mit dem Regler aus und schreibe deine Vermutung für '+m('lim f(x)')+' auf.</p>'+
+    '<div class="lab"><label for="lm1">Wähle x: <b id="lx1"></b></label><input type="range" id="lm1" min="0" max="20" step="1" value="3"><div id="lp1"></div><div class="readout" id="lr1" aria-live="polite"></div></div>',
+  tip:'<b>Tipp:</b> Schau dir die Spalte „Faktor '+M('{e}^(-x)')+'“ an. Wie schnell wird sie klein im Vergleich dazu, wie schnell '+M('x-1')+' wächst?',
+  result:eqH(M('lim_{x→∞} (x-1)*{e}^(-x) = 0'))+'<p>Der Graph nähert sich für große x der x-Achse. Die Gerade '+m('y = 0')+' ist eine <b>waagerechte Asymptote</b>.</p>'+
+    T([M('x'),'5','10','20'],[[M('f(x)'),sci(F(5)),sci(F(10)),sci(F(20))]])+
+    merk('Merke','Für '+m('x → ∞')+' gewinnt die e-Funktion gegen jedes Polynom: '+m('x^n*{e}^(-x) → 0')+'. Der Faktor '+m('{e}^(-x)')+' schrumpft schneller, als '+m('x - 1')+' wächst.'),
+  explain:'<p>Beim Produkt „unendlich mal null“ weißt du nicht sofort, was herauskommt. Deshalb schaust du dir Zahlen an: Bei '+m('x = 10')+' ist '+m('x-1 = 9')+', aber '+m('{e}^(-10) ≈ 0,0000454')+'. Das Produkt ist winzig. Bei '+m('x = 20')+' ist es noch viel kleiner.</p><p>Die Exponentialfunktion wächst (bzw. schrumpft) stärker als jede Potenz von x. Deshalb gilt die Regel aus dem Merkkasten.</p>'
+});
+
+/* 4 */
+steps.push({
+  title:'Verhalten für x gegen minus unendlich',
+  task:'<p>Was passiert mit '+m('f(x)')+', wenn x sehr negativ wird? Hier ist '+m('x-1')+' negativ, und '+m('{e}^(-x)')+' ist wegen des Minus im Exponenten <b>groß</b>.</p><p>Probiere es mit dem Regler aus und schreibe deine Vermutung für '+m('lim f(x)')+' auf.</p>'+
+    '<div class="lab"><label for="lm2">Wähle x: <b id="lx2"></b></label><input type="range" id="lm2" min="-8" max="0" step="1" value="-3"><div id="lp2"></div><div class="readout" id="lr2" aria-live="polite"></div></div>',
+  tip:'<b>Tipp:</b> Überlege das Vorzeichen der beiden Faktoren. Negativ mal positiv gibt?',
+  result:eqH(M('lim_{x→-∞} (x-1)*{e}^(-x) = -∞'))+'<p>Beide Faktoren verstärken sich: '+m('x - 1')+' wird sehr negativ und '+m('{e}^(-x)')+' sehr groß. Der Funktionswert geht gegen minus unendlich. Es gibt hier <b>keine Asymptote</b>.</p>'+
+    T([M('x'),'−5','−10','−20'],[[M('f(x)'),sci(F(-5)),sci(F(-10)),sci(F(-20))]]),
+  explain:'<p>Für sehr kleine x, etwa '+m('x = -10')+', gilt: '+m('x-1 = -11')+' und '+m('{e}^10 ≈ 22026')+'. Das Produkt ist etwa −242 000. Mit jedem Schritt nach links wird es dramatisch größer (im Betrag).</p><p>Hier helfen beide Faktoren dem Betrag. Es ist also kein Kampf wie bei x gegen plus unendlich. Das Ergebnis ist '+m('-∞')+'.</p>'
+});
+
+/* 5 */
+steps.push({
+  title:'Die erste Ableitung',
+  task:'<p>Berechne '+m('f\'(x)')+' und fasse so weit wie möglich zusammen (e-Funktion ausklammern).</p><p>Hilfe: '+m('f(x) = u(x)*v(x)')+' mit '+m('u = x - 1')+' und '+m('v = {e}^(-x)')+'. Für '+m('v\'')+' brauchst du die Kettenregel.</p>',
+  tip:'<b>Tipp:</b> Produktregel: '+m('f\' = u\'*v + u*v\'')+'. Es ist '+m('u\' = 1')+' und '+m('v\' = -{e}^(-x)')+' (innere Ableitung von '+m('-x')+' ist '+m('-1')+').',
+  result:eqH(M('u = x-1,   u\' = 1'),M('v = {e}^(-x),   v\' = -{e}^(-x)'))+eqH(M('f\'(x) = 1*{e}^(-x) + (x-1)*(-{e}^(-x))'),M('= {e}^(-x)*(1 - (x-1))'),M('= {e}^(-x)*(2-x)'))+
+    '<p>Ergebnis: '+m('f\'(x) = (2-x)*{e}^(-x)')+'</p>'+
+    casBox('Ableiten((x-1)*exp(-x))','(−x+2)·e<sup>−x</sup>')+
+    quiz('Was ist die Ableitung von '+m('{e}^(-x)')+'?',[m('{e}^(-x)'),m('-{e}^(-x)'),m('-x*{e}^(-x-1)')],1,'Richtig: Kettenregel. Die äußere Funktion '+m('{e}^(z)')+' bleibt, die innere Ableitung von '+m('-x')+' ist '+m('-1')+'. Das gibt '+m('-{e}^(-x)')+'. Die dritte Antwort wäre eine Potenzregel und passt hier nicht, weil x im Exponenten steht.'),
+  explain:'<p>Wir haben ein Produkt aus zwei Funktionen. Deshalb brauchst du die <b>Produktregel</b>: Erst die Ableitung des ersten Faktors mal den zweiten, plus den ersten mal die Ableitung des zweiten.</p><p>Beim zweiten Faktor '+m('{e}^(-x)')+' steht im Exponenten '+m('-x')+' statt x. Das ist eine Verkettung. Die <b>Kettenregel</b> sagt: e-Funktion stehen lassen und mit der Ableitung des Exponenten multiplizieren. Die ist '+m('-1')+'.</p><p>Danach klammerst du '+m('{e}^(-x)')+' aus: '+m('1 - (x-1) = 1 - x + 1 = 2 - x')+'. Vorsicht beim Minus vor der Klammer.</p>'
+});
+
+/* 6 */
+steps.push({
+  title:'Extrempunkt',
+  task:'<ol type="a"><li>Berechne die Stelle mit '+m('f\'(x) = 0')+'.</li><li>Entscheide mit dem <b>Vorzeichenwechsel</b> von '+m('f\'')+', ob es ein Hoch- oder Tiefpunkt ist.</li><li>Berechne den y-Wert.</li></ol>',
+  tip:'<b>Tipp:</b> Der Faktor '+M('{e}^(-x)')+' ist immer positiv. Das Vorzeichen von '+M('f\'')+' hängt also nur von '+M('2-x')+' ab. Teste einen Wert links und einen rechts von der Stelle, zum Beispiel x = 0 und x = 3.',
+  result:eqH(M('(2-x)*{e}^(-x) = 0'),M('2 - x = 0   →   x = 2'))+
+    T([M('x'),M('x {lt} 2'),M('x = 2'),M('x {gt} 2')],[[M('f\'(x)'),'+ (z. B. f′(0) = 2)','0','− (z. B. f′(3) ≈ −0,050)'],['Graph','steigt','Extrempunkt','fällt']])+
+    '<p>Das Vorzeichen wechselt von + nach −. Das ist ein <b>Hochpunkt</b>.</p>'+eqH(M('f(2) = (2-1)*{e}^(-2) = {e}^(-2) ≈ 0,135'))+'<p>Hochpunkt: '+m('H(2 ; {e}^(-2)) ≈ H(2 ; 0,135)')+'</p>'+
+    merk('Merke','Notwendig: '+m('f\'(x) = 0')+'. Hinreichend: <b>Vorzeichenwechsel</b> von '+m('f\'')+' (von + nach − ist ein Hochpunkt, von − nach + ein Tiefpunkt).'),
+  explain:'<p>Ein Produkt ist null, wenn ein Faktor null ist. Die e-Potenz ist nie null (Schritt 2). Es bleibt nur '+m('2 - x = 0')+', also '+m('x = 2')+'.</p><p>Ob Hoch- oder Tiefpunkt, siehst du am Vorzeichen von '+m('f\'')+'. Links von 2 ist '+m('2-x')+' positiv, rechts negativ. Der Graph steigt also erst und fällt dann. Das passt zu einem Hochpunkt.</p><p>Den y-Wert bekommst du, indem du '+m('x = 2')+' in <b>f</b> einsetzt, nicht in '+m('f\'')+'. Mit dem Taschenrechner: '+m('{e}^(-2) ≈ 0,1353')+'.</p>'
+});
+
+/* 7 */
+steps.push({
+  title:'Die zweite Ableitung',
+  task:'<p>Berechne '+m('f\'\'(x)')+'. Leite dazu '+m('f\'(x) = (2-x)*{e}^(-x)')+' noch einmal ab.</p>',
+  tip:'<b>Tipp:</b> Wieder Produktregel mit '+M('u = 2 - x')+' (also '+M('u\' = -1')+') und '+M('v = {e}^(-x)')+' (also '+M('v\' = -{e}^(-x)')+').',
+  result:eqH(M('f\'\'(x) = -1*{e}^(-x) + (2-x)*(-{e}^(-x))'),M('= {e}^(-x)*(-1 - (2-x))'),M('= {e}^(-x)*(x-3)'))+'<p>Ergebnis: '+m('f\'\'(x) = (x-3)*{e}^(-x)')+'</p>'+casBox('Ableiten((2-x)*exp(-x), x, 1)','(x−3)·e<sup>−x</sup>'),
+  explain:'<p>Der Ablauf ist derselbe wie beim ersten Mal. '+m('u = 2-x')+' hat die Ableitung '+m('-1')+'. Die Ableitung von '+m('{e}^(-x)')+' ist wieder '+m('-{e}^(-x)')+'.</p><p>Beim Ausklammern: '+m('-1 - (2-x) = -1 - 2 + x = x - 3')+'. Hier passieren die meisten Vorzeichenfehler. Rechne die Klammer auf einer Extrazeile aus.</p>'
+});
+
+/* 8 */
+steps.push({
+  title:'Wendepunkt',
+  task:'<ol type="a"><li>Berechne die Stelle mit '+m('f\'\'(x) = 0')+'.</li><li>Prüfe die hinreichende Bedingung mit '+m('f\'\'\'(x) = (4-x)*{e}^(-x)')+'.</li><li>Berechne den y-Wert.</li></ol>',
+  tip:'<b>Tipp:</b> Der Faktor '+M('{e}^(-x)')+' darf wieder ignoriert werden. Bei b) setzt du die gefundene Stelle in '+M('f\'\'\'')+' ein. Es muss etwas ungleich 0 herauskommen.',
+  result:eqH(M('(x-3)*{e}^(-x) = 0'),M('x - 3 = 0   →   x = 3'))+eqH(M('f\'\'\'(3) = (4-3)*{e}^(-3) = {e}^(-3) ≈ 0,050 ≠ 0'))+'<p>Also ist '+m('x = 3')+' eine Wendestelle.</p>'+eqH(M('f(3) = (3-1)*{e}^(-3) = 2*{e}^(-3) ≈ 0,100'))+'<p>Wendepunkt: '+m('W(3 ; 2*{e}^(-3)) ≈ W(3 ; 0,100)')+'</p>'+
+    merk('Merke','Notwendig: '+m('f\'\'(x) = 0')+'. Hinreichend: '+m('f\'\'\'(x) ≠ 0')+'. Der y-Wert kommt aus <b>f</b>.'),
+  explain:'<p>Ein Wendepunkt ist eine Stelle, an der sich die Krümmung ändert. Dazu muss die zweite Ableitung null sein. Das ist nur notwendig. Mit '+m('f\'\'\'(3) ≠ 0')+' weißt du, dass '+m('f\'\'')+' dort wirklich das Vorzeichen wechselt.</p><p>Die dritte Ableitung hast du schon in der Aufgabe bekommen. Du kannst sie selbst nachrechnen: Produktregel mit '+m('u = x-3')+' und '+m('v = {e}^(-x)')+' ergibt '+m('{e}^(-x)*(1 - (x-3)) = (4-x)*{e}^(-x)')+'.</p>'
+});
+
+/* 9 */
+steps.push({
+  title:'Wertetabelle und Graph',
+  task:'<p>Zeichne den Graphen von '+m('f')+' für '+m('-1 ≤ x ≤ 7')+'. Trage zuerst die Punkte ein, die du schon kennst: '+m('S_y')+', '+m('N')+', '+m('H')+' und '+m('W')+'. Ergänze eine Wertetabelle mit dem Taschenrechner, zum Beispiel für x = −1, 0, 1, 2, 3, 4, 5, 6. Denke an die Asymptote '+m('y = 0')+' für große x.</p>',
+  tip:'<b>Tipp:</b> Für x = −1 ist der Wert '+M('f(-1) = -2*{e}^1 ≈ -5,44')+'. Der Graph fällt links steil nach unten. Nutze die Einheit 1 cm pro x und 1 cm pro y.',
+  result:T([M('x'),'−1','0','1','2'],[[M('f(x)')].concat([-1,0,1,2].map(function(x){return nf(F(x),3);}))])+T([M('x'),'3','4','5','6'],[[M('f(x)')].concat([3,4,5,6].map(function(x){return nf(F(x),3);}))])+
+    '<p>So sieht der Graph aus. Schalte die Ableitungen dazu und beobachte:</p><div class="chips" id="gTog"></div><div id="gPlot"></div><div id="gLeg"></div><p class="probe" id="gMsg" style="min-height:0" aria-live="polite"></p>',
+  explain:'<p>Zeichne zuerst die vier besonderen Punkte ein. Dann verbindest du sie mit einer glatten Kurve. Links vom y-Achsenabschnitt fällt der Graph sehr steil, rechts vom Hochpunkt schmiegt er sich von oben an die x-Achse an.</p><p>Im Schaubild siehst du den Zusammenhang: Hat '+m('f')+' einen <b>Hochpunkt</b>, so hat '+m('f\'')+' dort eine <b>Nullstelle</b> (mit Vorzeichenwechsel). Hat '+m('f')+' einen <b>Wendepunkt</b>, so hat '+m('f\'\'')+' dort eine Nullstelle und '+m('f\'')+' einen Extrempunkt.</p>'
+});
+
+/* 10 */
+steps.push({
+  title:'Monotonie, Krümmung und Wertebereich',
+  task:'<ol type="a"><li>Gib an, wo '+m('f')+' steigt und wo '+m('f')+' fällt.</li><li>Gib an, wo der Graph rechtsgekrümmt und wo er linksgekrümmt ist.</li><li>Gib den Wertebereich von '+m('f')+' an.</li></ol>',
+  tip:'<b>Tipp:</b> Das Vorzeichen von '+M('f\'')+' (Monotonie) und von '+M('f\'\'')+' (Krümmung) hast du schon in den Schritten 6 und 8 untersucht. Für den Wertebereich brauchst du den Hochpunkt und das Verhalten für x gegen minus unendlich.',
+  result:T(['Bereich',M('x {lt} 2'),M('2 {lt} x {lt} 3'),M('x {gt} 3')],[[M('f\''),'+','−','−'],[M('f\'\''),'−','−','+'],['Graph','steigt, rechtsgekrümmt','fällt, rechtsgekrümmt','fällt, linksgekrümmt']])+
+    '<ul><li>a) '+m('f')+' steigt für '+m('x {lt} 2')+' (streng monoton wachsend) und fällt für '+m('x {gt} 2')+' (streng monoton fallend).</li><li>b) Rechtsgekrümmt für '+m('x {lt} 3')+', linksgekrümmt für '+m('x {gt} 3')+'.</li><li>c) Der Hochpunkt ist der größte Funktionswert, nach unten geht '+m('f')+' bis '+m('-∞')+'. Also '+m('W_f = ]-∞ ; {e}^(-2)] ≈ ]-∞ ; 0,135]')+'.</li></ul>',
+  explain:'<p>Monotonie liest du am Vorzeichen von '+m('f\'')+' ab: Plus heißt steigend, minus heißt fallend. Krümmung liest du am Vorzeichen von '+m('f\'\'')+' ab: Plus heißt Linkskurve, minus heißt Rechtskurve.</p><p>Der Wertebereich hängt am größten Wert. Der Hochpunkt ist ein globales Maximum, denn links steigt der Graph bis dahin, rechts fällt er und nähert sich nur der 0. Nach unten gibt es keine Grenze, wie du aus dem Grenzwert für x gegen minus unendlich weißt.</p>'
+});
+
+/* ---------- Aufbau der Karten ---------- */
+var host=$('steps'),cards=[],stage=[];
+var TOTAL=steps.length;
+steps.forEach(function(s,i){
+  var el=document.createElement('section');
+  el.className='card';el.id='s'+i;el.setAttribute('data-stage','locked');
+  var tipH=s.tip?'<div class="tip" hidden>'+s.tip+'</div>':'';
+  el.innerHTML=
+    '<header><span class="num">'+(i+1)+'</span><h2>'+s.title+'</h2><span class="check" aria-hidden="true">✓ erledigt</span></header>'+
+    '<div class="task"><h3>Deine Aufgabe</h3>'+s.task+'</div>'+tipH+
+    '<div class="acts a-task"><button class="btn pri" type="button" data-a="show">Ich bin fertig: Ergebnis zeigen</button>'+(s.tip?'<button class="btn ter" type="button" data-a="tip">Tipp anzeigen</button>':'')+'</div>'+
+    '<div class="result"><h3>Ergebnis</h3>'+s.result+'</div>'+
+    '<div class="acts a-result"><button class="btn pri" type="button" data-a="ok">Passt bei mir: weiter</button><button class="btn sec" type="button" data-a="help">Passt nicht oder ich habe eine Frage</button></div>'+
+    '<div class="explain"><h3>Ausführlich erklärt</h3>'+s.explain+'</div>'+
+    '<div class="acts a-explain"><button class="btn pri" type="button" data-a="ok">Verstanden: weiter</button><button class="btn sec" type="button" data-a="retry">Ich probiere es nochmal selbst</button></div>'+
+    '<div class="acts a-done"><button class="btn ter" type="button" data-a="review">Aufgabe und Erklärung ansehen</button></div>';
+  host.appendChild(el);cards.push(el);stage.push('locked');
+});
+$('sitF').innerHTML=fx();
+
+function setStage(i,st){
+  stage[i]=st;cards[i].setAttribute('data-stage',st);
+  if(st!=='done')cards[i].classList.remove('rev');
+}
+function updateProgress(){
+  var n=stage.filter(function(s){return s==='done';}).length;
+  $('progTxt').textContent=(n===TOTAL)?'Alles geschafft':'Schritt '+Math.min(n+1,TOTAL)+' von '+TOTAL;
+  $('barI').style.width=(100*n/TOTAL)+'%';
+  $('bar').setAttribute('aria-valuenow',n);
+}
+function scrollToEl(el){
+  try{el.scrollIntoView({behavior:reduced()?'auto':'smooth',block:'start'});}catch(e){el.scrollIntoView();}
+}
+function unlockNext(i){
+  var nx=i+1;
+  if(nx<steps.length){setStage(nx,'task');initStep(nx);scrollToEl(cards[nx]);}
+  else{var f=$('final');f.hidden=false;buildFinal();scrollToEl(f);}
+}
+host.addEventListener('click',function(ev){
+  var o=ev.target.closest('.opt');
+  if(o){
+    var q=o.closest('.q');if(q.classList.contains('shown'))return;
+    var ok=o.getAttribute('data-r')==='1';
+    o.classList.add(ok?'right':'wrong');
+    if(!ok){var r=q.querySelector('.opt[data-r="1"]');if(r)r.classList.add('right');}
+    q.classList.add('shown');return;
+  }
+  var b=ev.target.closest('button[data-a]');if(!b)return;
+  var card=b.closest('.card'),i=cards.indexOf(card),a=b.getAttribute('data-a');
+  if(a==='tip'){var t=card.querySelector('.tip');t.hidden=!t.hidden;b.textContent=t.hidden?'Tipp anzeigen':'Tipp ausblenden';}
+  else if(a==='show'){setStage(i,'result');initResult(i);}
+  else if(a==='help'){setStage(i,'explain');}
+  else if(a==='retry'){setStage(i,'task');var tp=card.querySelector('.tip');if(tp)tp.hidden=true;var tb=card.querySelector('[data-a="tip"]');if(tb)tb.textContent='Tipp anzeigen';}
+  else if(a==='ok'){setStage(i,'done');updateProgress();unlockNext(i);}
+  else if(a==='review'){card.classList.toggle('rev');}
+  updateProgress();
+});
+function reset(){
+  stage=stage.map(function(){return 'locked';});
+  cards.forEach(function(c){c.setAttribute('data-stage','locked');c.classList.remove('rev');var t=c.querySelector('.tip');if(t)t.hidden=true;var tb=c.querySelector('[data-a="tip"]');if(tb)tb.textContent='Tipp anzeigen';c.querySelectorAll('.q').forEach(function(q){q.classList.remove('shown');q.querySelectorAll('.opt').forEach(function(o){o.classList.remove('right','wrong');});});});
+  $('final').hidden=true;
+  setStage(0,'task');initStep(0);updateProgress();
+  window.scrollTo(0,0);
+}
+$('reset').addEventListener('click',reset);
+$('reset2').addEventListener('click',reset);
+
+/* ---------- Grenzwert-Labore (Schritte 3 und 4) ---------- */
+function limLab(k,cfg){
+  var sl=$('lm'+k);
+  var render=function(){
+    var x=parseFloat(sl.value),u=x-1,v=Math.exp(-x),y=F(x);
+    $('lx'+k).textContent=nf(x,0).replace('-','−');
+    $('lp'+k).innerHTML=plot({w:520,h:250,x0:cfg.x0,x1:cfg.x1,y0:cfg.y0,y1:cfg.y1,xs:cfg.xs,ys:cfg.ys,yd:cfg.yd,xl:'x',yl:'f(x)',alt:'Graph von f mit markiertem Punkt',
+      curves:[{fn:F,cls:'ck'}],
+      inner:function(X,Y){return '<line class="proj" x1="'+X(x)+'" x2="'+X(x)+'" y1="'+Y(cfg.y0)+'" y2="'+Y(y)+'"/><circle class="pt" cx="'+X(x)+'" cy="'+Y(y)+'" r="6"/>';}});
+    $('lr'+k).innerHTML='<div><small>Faktor '+M('x-1')+'</small><b>'+sci(u)+'</b></div><div><small>Faktor '+M('{e}^(-x)')+'</small><b>'+sci(v)+'</b></div><div><small>f(x) = Produkt</small><b>'+sci(y)+'</b></div>';
+  };
+  sl.oninput=render;render();
+}
+
+/* ---------- Graph mit f, f', f'' (Schritt 9) ---------- */
+var gOn={f:true,f1:false,f2:false};
+function gRender(){
+  var curves=[];
+  if(gOn.f)curves.push({fn:F,cls:'ck'});
+  if(gOn.f1)curves.push({fn:F1,cls:'ckv'});
+  if(gOn.f2)curves.push({fn:F2,cls:'ckp'});
+  $('gPlot').innerHTML=plot({w:520,h:300,x0:-1,x1:7,y0:-3,y1:2,xs:1,ys:1,zero:true,xl:'x',yl:'y',alt:'Graphen von f, f\' und f\'\'',curves:curves,
+    inner:function(X,Y){
+      var s='<line class="proj" x1="'+X(2)+'" x2="'+X(2)+'" y1="'+Y(-3)+'" y2="'+Y(2)+'"/><line class="proj" x1="'+X(3)+'" x2="'+X(3)+'" y1="'+Y(-3)+'" y2="'+Y(2)+'"/>';
+      if(gOn.f){
+        s+='<circle class="pt" cx="'+X(0)+'" cy="'+Y(-1)+'" r="5.5"/><circle class="pt" cx="'+X(1)+'" cy="'+Y(0)+'" r="5.5"/><circle class="pt" cx="'+X(2)+'" cy="'+Y(F(2))+'" r="5.5"/><circle class="pt" cx="'+X(3)+'" cy="'+Y(F(3))+'" r="5.5"/>';
+        s+='<text class="an" x="'+(X(0)+8)+'" y="'+(Y(-1)+16)+'">Sᵧ</text><text class="an" x="'+(X(1)+4)+'" y="'+(Y(0)+20)+'">N</text><text class="an" x="'+(X(2)-6)+'" y="'+(Y(F(2))-10)+'" text-anchor="end">H</text><text class="an" x="'+(X(3)+8)+'" y="'+(Y(F(3))-10)+'">W</text>';
+      }
+      return s;
+    }});
+  var lg=[];
+  if(gOn.f)lg.push('<span><i class="lk"></i><em>f(x)</em></span>');
+  if(gOn.f1)lg.push('<span><i class="lkv"></i><em>f′(x)</em></span>');
+  if(gOn.f2)lg.push('<span><i class="lkp"></i><em>f″(x)</em></span>');
+  $('gLeg').innerHTML='<div class="legend">'+lg.join('')+'</div>';
+  var msg='Die gestrichelten senkrechten Linien stehen bei x = 2 und x = 3.';
+  if(gOn.f&&gOn.f1)msg='Bei x = 2 hat f′ eine Nullstelle (Vorzeichenwechsel von + nach −). Genau dort liegt der Hochpunkt H von f.';
+  if(gOn.f1&&gOn.f2&&!gOn.f)msg='Bei x = 3 hat f″ eine Nullstelle. Dort hat f′ seinen tiefsten Punkt.';
+  if(gOn.f&&gOn.f1&&gOn.f2)msg='Bei x = 2 hat f′ eine Nullstelle, bei x = 3 hat f″ eine Nullstelle. Das sind Hochpunkt H und Wendepunkt W von f.';
+  $('gMsg').textContent=msg;
+}
+function gInit(){
+  var names=[['f','f(x)'],['f1','f′(x)'],['f2','f″(x)']];
+  $('gTog').innerHTML=names.map(function(n){return '<button type="button" class="chip" data-g="'+n[0]+'" aria-pressed="'+(gOn[n[0]]?'true':'false')+'">'+n[1]+'</button>';}).join('');
+  [].forEach.call($('gTog').querySelectorAll('.chip'),function(b){b.classList.toggle('zero',gOn[b.getAttribute('data-g')]);});
+  $('gTog').onclick=function(ev){
+    var b=ev.target.closest('.chip');if(!b)return;var g=b.getAttribute('data-g');
+    gOn[g]=!gOn[g];b.classList.toggle('zero',gOn[g]);b.setAttribute('aria-pressed',gOn[g]?'true':'false');gRender();
+  };
+  gRender();
+}
+
+function initStep(i){
+  if(i===2)limLab(1,{x0:0,x1:20,y0:-1.5,y1:0.5,xs:5,ys:0.5,yd:1});
+  if(i===3)limLab(2,{x0:-8,x1:0,y0:-30000,y1:2000,xs:2,ys:10000,yd:0});
+}
+function initResult(i){
+  if(i===8)gInit();
+}
+
+function buildFinal(){
+  $('finalList').innerHTML=[
+    '<b>Definitionsbereich:</b> '+m('D = ℝ')+'. <b>y-Achsenabschnitt:</b> '+m('S_y(0 ; -1)')+'.',
+    '<b>Nullstelle:</b> '+m('x = 1')+' (die e-Potenz ist nie 0).',
+    '<b>Verhalten:</b> '+m('x → ∞')+': '+m('f → 0')+' (Asymptote '+m('y = 0')+'). '+m('x → -∞')+': '+m('f → -∞')+'.',
+    '<b>Ableitungen:</b> '+m('f\'(x) = (2-x)*{e}^(-x)')+', '+m('f\'\'(x) = (x-3)*{e}^(-x)')+'.',
+    '<b>Hochpunkt:</b> '+m('H(2 ; {e}^(-2))')+' ≈ (2 ; 0,135).',
+    '<b>Wendepunkt:</b> '+m('W(3 ; 2*{e}^(-3))')+' ≈ (3 ; 0,100).',
+    '<b>Wertebereich:</b> '+m('W_f = ]-∞ ; {e}^(-2)]')+'.'
+  ].map(function(t){return '<li>'+t+'</li>';}).join('');
+}
+
+setStage(0,'task');initStep(0);updateProgress();
+
+})();
+</script>
+</body>
+</html>
